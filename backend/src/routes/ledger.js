@@ -14,6 +14,6 @@ router.get('/trial-balance', getTrialBalance);
 
 router.get('/summary', getAccountLedgerSummary);
 
-router.get('/:accountId', getLedger);
+router.get('/', getLedger);
 
 export default router;

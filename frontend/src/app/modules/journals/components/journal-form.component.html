@@ -1,0 +1,48 @@
+<div class="container-fluid py-4">
+  <h1 class="mb-4">Prepare General Journal</h1>
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <div class="card mb-4"><div class="card-header"><strong>Journal Header</strong></div><div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-2"><label class="form-label">Journal Date</label><input type="date" class="form-control" formControlName="journalDate"></div>
+        <div class="col-md-2"><label class="form-label">Actual Posting Date</label><input type="date" class="form-control" formControlName="postingDate" readonly><div class="form-text">Populated when posted</div></div>
+        <div class="col-md-4"><label class="form-label">Journal Reference</label><input class="form-control" formControlName="journalReference" readonly><div class="form-text">Company Code + YYYY + Period + 8-digit sequence</div></div>
+        <div class="col-md-2"><label class="form-label">Journal Currency</label><select class="form-select" formControlName="journalCurrency"><option [value]="localCurrency">{{localCurrency}} (Local)</option><option [value]="reportCurrency" *ngIf="reportCurrency !== localCurrency">{{reportCurrency}} (Report)</option></select></div>
+        <div class="col-md-3"><label class="form-label">Forex</label><select class="form-select" formControlName="forexRateId"><option [ngValue]="null">No conversion / Rate 1</option><option *ngFor="let f of forexRates" [ngValue]="f.id">{{f.from_currency}}/{{f.to_currency}} — {{f.rate}} ({{f.effective_date|date:'yyyy-MM-dd'}})</option></select></div>
+        <div class="col-md-2"><label class="form-label">Book Code</label><select class="form-select" formControlName="bookCode"><option>ACT</option><option>IFRS</option><option>TAX</option><option value="OTHERS">Others</option></select></div>
+        <div class="col-md-3"><label class="form-label">Journal Type</label><select class="form-select" formControlName="journalType"><option *ngFor="let item of options['JOURNAL_TYPE']" [value]="item.code">{{item.code}} - {{item.name}}</option></select></div>
+        <div class="col-md-9"><label class="form-label">Document Link / File Location</label><input maxlength="1000" class="form-control" formControlName="documentLink" placeholder="https://... or dedicated file path"><div class="form-text">Link or path to the supporting document in the dedicated file location.</div></div>
+        <div class="col-12"><label class="form-label">Journal Header</label><textarea rows="2" maxlength="500" class="form-control" formControlName="journalHeader"></textarea></div>
+        <div class="col-md-3"><label class="form-label">Preparer Username</label><input class="form-control" formControlName="preparerUsername" readonly></div><div class="col-md-3"><label class="form-label">Creation Date</label><input class="form-control" formControlName="creationDate" readonly></div>
+        <div class="col-md-3"><label class="form-label">Reviewer Username</label><input class="form-control" formControlName="reviewerUsername" readonly></div><div class="col-md-3"><label class="form-label">Review Date</label><input class="form-control" formControlName="reviewDate" readonly></div>
+        <div class="col-md-3"><label class="form-label">Approver Username</label><input class="form-control" formControlName="approverUsername" readonly></div><div class="col-md-3"><label class="form-label">Approve Date</label><input class="form-control" formControlName="approveDate" readonly></div>
+      </div>
+    </div></div>
+
+    <div class="card"><div class="card-header d-flex justify-content-between align-items-center"><strong>Journal Lines</strong><button type="button" class="btn btn-sm btn-outline-primary" (click)="addLine()">Add Line</button></div><div class="card-body p-0">
+      <div class="table-responsive"><table class="table table-striped align-middle mb-0"><thead><tr><th>Line</th><th>GL Account</th><th>Post Code</th><th>Local Amount ({{localCurrency}})</th><th>Report Amount ({{reportCurrency}})</th><th>Source Reference</th><th>Start Date</th><th>End Date</th><th>Budget Code</th><th>Profit Center</th><th>Cost Center</th><th>Investment Center</th><th>Revenue Center</th><th>Segment</th><th>Campaign</th><th>Expense Categorization</th><th>Product Group</th><th>Line Description</th><th></th></tr></thead>
+      <tbody formArrayName="entries"><tr *ngFor="let line of entries.controls; let i=index" [formGroupName]="i">
+        <td><input type="number" class="form-control" formControlName="lineNumber" readonly></td>
+        <td><select class="form-select" formControlName="accountId"><option [ngValue]="null">Select</option><option *ngFor="let item of options['GL_ACCOUNT']" [ngValue]="item.id">{{item.code}} - {{item.name}}</option></select></td>
+        <td><select class="form-select" formControlName="postCode"><option *ngFor="let item of options['POST_CODE']" [value]="item.code">{{item.name}}</option></select></td>
+        <td><input type="number" min="0" step="0.01" class="form-control" formControlName="localAmount"></td>
+        <td><input type="number" min="0" step="0.01" class="form-control" formControlName="reportAmount"></td>
+        <td><input maxlength="50" class="form-control" formControlName="sourceReference"><div class="form-text">Maximum 50 characters</div></td>
+        <td><input type="date" class="form-control" formControlName="startDate"></td>
+        <td><input type="date" class="form-control" formControlName="endDate"><div class="text-danger small" *ngIf="line.hasError('invalidDateRange')">Must be on or after Start Date</div></td>
+        <td><input maxlength="50" class="form-control" formControlName="budgetCode"></td>
+        <td><select class="form-select" formControlName="profitCenter"><option value="">None</option><option *ngFor="let x of options['PROFIT_CENTER']" [value]="x.code">{{x.code}}</option></select></td>
+        <td><select class="form-select" formControlName="costCenter"><option value="">None</option><option *ngFor="let x of options['COST_CENTER']" [value]="x.code">{{x.code}}</option></select></td>
+        <td><select class="form-select" formControlName="investmentCenter"><option value="">None</option><option *ngFor="let x of options['INVESTMENT_CENTER']" [value]="x.code">{{x.code}}</option></select></td>
+        <td><select class="form-select" formControlName="revenueCenter"><option value="">None</option><option *ngFor="let x of options['REVENUE_CENTER']" [value]="x.code">{{x.code}}</option></select></td>
+        <td><select class="form-select" formControlName="segment"><option value="">None</option><option *ngFor="let x of options['SEGMENT']" [value]="x.code">{{x.code}}</option></select></td>
+        <td><select class="form-select" formControlName="campaign"><option value="">None</option><option *ngFor="let x of options['CAMPAIGN']" [value]="x.code">{{x.code}}</option></select></td>
+        <td><select class="form-select" formControlName="expenseCategorization"><option value="">None</option><option *ngFor="let x of options['EXPENSE_CATEGORIZATION']" [value]="x.code">{{x.code}}</option></select></td>
+        <td><select class="form-select" formControlName="productGroup"><option value="">None</option><option *ngFor="let x of options['PRODUCT_GROUP']" [value]="x.code">{{x.code}}</option></select></td>
+        <td><input class="form-control" formControlName="description"></td>
+        <td><button type="button" class="btn btn-sm btn-outline-danger" (click)="removeLine(i)">Remove</button></td>
+      </tr></tbody></table></div>
+    </div></div>
+    <div class="alert alert-danger mt-3" *ngIf="error">{{error}}</div>
+    <div class="mt-3"><button class="btn btn-primary" [disabled]="form.invalid || saving">{{saving ? 'Saving...' : 'Save Draft'}}</button></div>
+  </form>
+</div>

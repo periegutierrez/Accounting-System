@@ -26,12 +26,14 @@ export class LoginComponent implements OnInit {
 
   ngOnInit(): void {
     this.loginForm = this.formBuilder.group({
+      companyCode: ['', Validators.required],
       email: ['', [Validators.required, Validators.email]],
       password: ['', Validators.required]
     });
   }
 
   get email() { return this.loginForm.get('email'); }
+  get companyCode() { return this.loginForm.get('companyCode'); }
   get password() { return this.loginForm.get('password'); }
 
   onSubmit(): void {

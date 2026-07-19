@@ -6,12 +6,12 @@ export const getJournalWorkflows = async (req, res, next) => {
 
     let query_text = `
       SELECT je.id, je.journal_date, je.description, je.status as approval_status,
-             u.email as created_by_email, je.created_at
+             u.email as created_by_email, je.created_at, je.reviewed_at, je.approved_at, je.posting_date
       FROM journal_entries je
       JOIN users u ON je.created_by = u.id
-      WHERE 1=1
+      WHERE je.company_id = $1
     `;
-    const params = [];
+    const params = [req.user.companyId];
 
     if (status) {
       query_text += ` AND je.status = $${params.length + 1}`;
@@ -40,31 +40,32 @@ export const approveJournal = async (req, res, next) => {
 
     // Get journal
     const journalResult = await query(
-      'SELECT id, status FROM journal_entries WHERE id = $1',
-      [id]
+      'SELECT id, status, company_id, book_code FROM journal_entries WHERE id = $1 AND company_id = $2',
+      [id, req.user.companyId]
     );
 
     if (journalResult.rows.length === 0) {
       return res.status(404).json({ error: 'Journal entry not found' });
     }
 
-    if (journalResult.rows[0].status !== 'pending') {
-      return res.status(400).json({ error: 'Only pending journals can be approved' });
+    if (journalResult.rows[0].status !== 'pending_approval') {
+      return res.status(400).json({ error: 'Only reviewed journals can be approved' });
     }
 
     // Update journal status
     await query(
-      'UPDATE journal_entries SET status = $1, approved_by = $2, approved_at = NOW() WHERE id = $3',
-      ['approved', userId, id]
+      `UPDATE journal_entries SET status='posted', approved_by=$1, approved_at=NOW(),
+       posting_date=CURRENT_DATE WHERE id=$2 AND company_id=$3`,
+      [userId, id, req.user.companyId]
     );
 
     // Post entries
     await query(
-      `INSERT INTO postings (journal_id, account_id, debit, credit)
-       SELECT journal_id, account_id, debit, credit
-       FROM journal_line_items
-       WHERE journal_id = $1`,
-      [id]
+      `INSERT INTO postings (journal_id, account_id, debit, credit, company_id, book_code)
+       SELECT li.journal_id, li.account_id, li.debit, li.credit, je.company_id, je.book_code
+       FROM journal_line_items li JOIN journal_entries je ON je.id = li.journal_id
+       WHERE li.journal_id = $1 AND je.company_id = $2`,
+      [id, req.user.companyId]
     );
 
     // Record workflow action
@@ -80,6 +81,20 @@ export const approveJournal = async (req, res, next) => {
   }
 };
 
+export const reviewJournal = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const result = await query(
+      `UPDATE journal_entries SET status='pending_approval', reviewed_by=$1, reviewed_at=NOW()
+       WHERE id=$2 AND company_id=$3 AND status='pending_review' RETURNING id`,
+      [req.user.userId, id, req.user.companyId]);
+    if (!result.rows.length) return res.status(400).json({ error: 'Only journals pending review can be reviewed' });
+    await query(`INSERT INTO workflow_actions(journal_id,action_type,performed_by,notes)
+      VALUES($1,'reviewed',$2,$3)`, [id, req.user.userId, req.body.notes || null]);
+    res.json({ message: 'Journal reviewed and sent for approval' });
+  } catch (error) { next(error); }
+};
+
 export const rejectJournal = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -88,22 +103,23 @@ export const rejectJournal = async (req, res, next) => {
 
     // Get journal
     const journalResult = await query(
-      'SELECT id, status FROM journal_entries WHERE id = $1',
-      [id]
+      'SELECT id, status FROM journal_entries WHERE id = $1 AND company_id = $2',
+      [id, req.user.companyId]
     );
 
     if (journalResult.rows.length === 0) {
       return res.status(404).json({ error: 'Journal entry not found' });
     }
 
-    if (journalResult.rows[0].status !== 'pending') {
-      return res.status(400).json({ error: 'Only pending journals can be rejected' });
+    if (!['pending_review', 'pending_approval'].includes(journalResult.rows[0].status)) {
+      return res.status(400).json({ error: 'Only journals under review or approval can be rejected' });
     }
 
     // Update journal status back to draft
     await query(
-      'UPDATE journal_entries SET status = $1, rejected_by = $2, rejected_at = NOW() WHERE id = $3',
-      ['draft', userId, id]
+      `UPDATE journal_entries SET status='draft', rejected_by=$1, rejected_at=NOW(),
+       reviewed_by=NULL, reviewed_at=NULL WHERE id=$2 AND company_id=$3`,
+      [userId, id, req.user.companyId]
     );
 
     // Record workflow action
@@ -125,8 +141,8 @@ export const submitJournalForApproval = async (req, res, next) => {
 
     // Get journal
     const journalResult = await query(
-      'SELECT id, status FROM journal_entries WHERE id = $1',
-      [id]
+      'SELECT id, status FROM journal_entries WHERE id = $1 AND company_id = $2',
+      [id, req.user.companyId]
     );
 
     if (journalResult.rows.length === 0) {
@@ -157,10 +173,10 @@ export const submitJournalForApproval = async (req, res, next) => {
     // Update status to pending
     await query(
       'UPDATE journal_entries SET status = $1, submitted_at = NOW() WHERE id = $2',
-      ['pending', id]
+      ['pending_review', id]
     );
 
-    res.json({ message: 'Journal submitted for approval' });
+    res.json({ message: 'Journal submitted for review' });
   } catch (error) {
     next(error);
   }
@@ -174,9 +190,10 @@ export const getWorkflowHistory = async (req, res, next) => {
       `SELECT wa.id, wa.action_type, wa.performed_by, u.email, wa.notes, wa.created_at
        FROM workflow_actions wa
        JOIN users u ON wa.performed_by = u.id
-       WHERE wa.journal_id = $1
+       JOIN journal_entries je ON je.id = wa.journal_id
+       WHERE wa.journal_id = $1 AND je.company_id = $2
        ORDER BY wa.created_at DESC`,
-      [id]
+      [id, req.user.companyId]
     );
 
     res.json({ data: result.rows });

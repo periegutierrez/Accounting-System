@@ -14,11 +14,13 @@ router.post('/register',
 router.post('/login',
   body('email').isEmail().normalizeEmail(),
   body('password').notEmpty(),
+  body('companyCode').trim().notEmpty().isLength({ max: 50 }),
   login
 );
 
 router.post('/refresh',
   body('refreshToken').notEmpty(),
+  body('companyCode').trim().notEmpty(),
   refresh
 );
 

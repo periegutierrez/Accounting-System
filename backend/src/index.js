@@ -10,6 +10,10 @@ import journalRoutes from './routes/journals.js';
 import ledgerRoutes from './routes/ledger.js';
 import budgetRoutes from './routes/budgets.js';
 import workflowRoutes from './routes/workflows.js';
+import maintenanceRoutes from './routes/maintenance.js';
+import specialJournalRoutes from './routes/specialJournals.js';
+import clientRoutes from './routes/clients.js';
+import forexRoutes from './routes/forex.js';
 
 const app = express();
 
@@ -33,6 +37,10 @@ app.use('/api/journals', journalRoutes);
 app.use('/api/ledger', ledgerRoutes);
 app.use('/api/budgets', budgetRoutes);
 app.use('/api/workflows', workflowRoutes);
+app.use('/api/maintenance', maintenanceRoutes);
+app.use('/api/special-journals', specialJournalRoutes);
+app.use('/api/clients', clientRoutes);
+app.use('/api/forex', forexRoutes);
 
 // 404 handler
 app.use((req, res) => {

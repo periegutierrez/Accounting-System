@@ -3,6 +3,11 @@ import { RouterModule, Routes } from '@angular/router';
 import { AuthGuard } from './core/guards/auth.guard';
 import { LoginComponent } from './modules/auth/components/login.component';
 import { DashboardComponent } from './modules/dashboard/components/dashboard.component';
+import { MaintenanceComponent } from './modules/maintenance/maintenance.component';
+import { SpecialJournalComponent } from './modules/special-journals/special-journal.component';
+import { ClientMaintenanceComponent } from './modules/clients/client-maintenance.component';
+import { WorkflowListComponent } from './modules/journals/components/workflow-list.component';
+import { ForexMaintenanceComponent } from './modules/forex/forex-maintenance.component';
 
 const routes: Routes = [
   {
@@ -18,6 +23,18 @@ const routes: Routes = [
     path: 'dashboard',
     component: DashboardComponent,
     canActivate: [AuthGuard]
+  },
+  {
+    path: 'forex', component: ForexMaintenanceComponent, canActivate: [AuthGuard]
+  },
+  {
+    path: 'clients', component: ClientMaintenanceComponent, canActivate: [AuthGuard]
+  },
+  {
+    path: 'special-journals', component: SpecialJournalComponent, canActivate: [AuthGuard]
+  },
+  {
+    path: 'maintenance', component: MaintenanceComponent, canActivate: [AuthGuard]
   },
   {
     path: 'journals',
@@ -41,8 +58,8 @@ const routes: Routes = [
   },
   {
     path: 'workflows',
-    canActivate: [AuthGuard],
-    loadChildren: () => import('./modules/journals/journals.module').then(m => m.JournalsModule)
+    component: WorkflowListComponent,
+    canActivate: [AuthGuard]
   },
   {
     path: '**',
