@@ -19,6 +19,9 @@ async function seed() {
     );
 
     console.log('✓ Users seeded');
+    await query(`INSERT INTO companies (company_code, company_name) VALUES ('DEMO', 'Demo Company') ON CONFLICT (company_code) DO NOTHING`);
+    await query(`INSERT INTO user_companies (user_id, company_id)
+      SELECT u.id, c.id FROM users u CROSS JOIN companies c WHERE c.company_code = 'DEMO' ON CONFLICT DO NOTHING`);
 
     // Seed chart of accounts
     const accountsData = [
@@ -39,9 +42,9 @@ async function seed() {
 
     for (const acc of accountsData) {
       await query(
-        `INSERT INTO accounts (account_number, account_name, account_type)
-         VALUES ($1, $2, $3)
-         ON CONFLICT (account_number) DO NOTHING`,
+        `INSERT INTO accounts (account_number, account_name, account_type, company_id)
+         SELECT $1, $2, $3, id FROM companies WHERE company_code = 'DEMO'
+         ON CONFLICT (company_id, account_number) DO NOTHING`,
         [acc.number, acc.name, acc.type]
       );
     }

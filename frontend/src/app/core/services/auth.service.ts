@@ -2,11 +2,12 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
-import { environment } from '../../environments/environment';
+import { environment } from '../../../environments/environment';
 
 export interface LoginRequest {
   email: string;
   password: string;
+  companyCode: string;
 }
 
 export interface RegisterRequest {
@@ -20,6 +21,11 @@ export interface User {
   email: string;
   name: string;
   role: string;
+  companyId: number;
+  companyCode: string;
+  companyName: string;
+  localCurrency: string;
+  reportCurrency: string;
 }
 
 export interface AuthResponse {
@@ -103,7 +109,7 @@ export class AuthService {
     const refreshToken = this.getRefreshToken();
     return this.http.post<{ accessToken: string }>(
       `${this.apiUrl}/auth/refresh`,
-      { refreshToken }
+      { refreshToken, companyCode: this.currentUserValue?.companyCode }
     ).pipe(
       tap(response => {
         localStorage.setItem(environment.jwtTokenKey, response.accessToken);

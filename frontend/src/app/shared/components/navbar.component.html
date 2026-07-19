@@ -14,11 +14,15 @@
             Accounting
           </a>
           <ul class="dropdown-menu">
-            <li><a class="dropdown-item" [routerLink]="['/journals']">Journal Entries</a></li>
+            <li><a class="dropdown-item" [routerLink]="['/journals']">General Journal</a></li>
+            <li><a class="dropdown-item" [routerLink]="['/special-journals']">Special Journals</a></li>
             <li><a class="dropdown-item" [routerLink]="['/ledger']">Ledger</a></li>
             <li><a class="dropdown-item" [routerLink]="['/trial-balance']">Trial Balance</a></li>
             <li><a class="dropdown-item" [routerLink]="['/budgets']">Budgeting</a></li>
             <li><a class="dropdown-item" [routerLink]="['/workflows']">Workflows</a></li>
+            <li><hr class="dropdown-divider"></li><li><a class="dropdown-item" [routerLink]="['/maintenance']">Maintenance</a></li>
+            <li><a class="dropdown-item" [routerLink]="['/clients']">Client Maintenance</a></li>
+            <li><a class="dropdown-item" [routerLink]="['/forex']">Forex Maintenance</a></li>
           </ul>
         </li>
         <li class="nav-item" *ngIf="currentUser$ | async as user">

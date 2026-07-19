@@ -1,7 +1,8 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
+import { LedgerComponent } from './components/ledger.component';
 
-const routes: Routes = [];
+const routes: Routes = [{ path: '', component: LedgerComponent }];
 
 @NgModule({
   imports: [RouterModule.forChild(routes)],

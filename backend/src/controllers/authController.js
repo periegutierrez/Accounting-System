@@ -51,16 +51,22 @@ export const login = async (req, res, next) => {
       return res.status(422).json({ errors: errors.array() });
     }
 
-    const { email, password } = req.body;
+    const { email, password, companyCode } = req.body;
 
     // Find user
     const result = await query(
-      'SELECT id, email, name, role, password_hash FROM users WHERE email = $1',
-      [email]
+      `SELECT u.id, u.email, u.name, u.role, u.password_hash,
+              c.id AS company_id, c.company_code, c.company_name, c.local_currency, c.report_currency
+       FROM users u
+       JOIN user_companies uc ON uc.user_id = u.id
+       JOIN companies c ON c.id = uc.company_id
+       WHERE u.email = $1 AND u.active = TRUE
+         AND UPPER(c.company_code) = UPPER($2) AND c.active = TRUE`,
+      [email, companyCode]
     );
 
     if (result.rows.length === 0) {
-      return res.status(401).json({ error: 'Invalid email or password' });
+      return res.status(401).json({ error: 'Invalid credentials or company access' });
     }
 
     const user = result.rows[0];
@@ -71,11 +77,14 @@ export const login = async (req, res, next) => {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    const { accessToken, refreshToken } = generateTokenPair(user.id, user.email, user.role);
+    const company = { id: user.company_id, company_code: user.company_code };
+    const { accessToken, refreshToken } = generateTokenPair(user.id, user.email, user.role, company);
 
     res.json({
       message: 'Login successful',
-      user: { id: user.id, email: user.email, name: user.name, role: user.role },
+      user: { id: user.id, email: user.email, name: user.name, role: user.role,
+              companyId: user.company_id, companyCode: user.company_code, companyName: user.company_name,
+              localCurrency: user.local_currency, reportCurrency: user.report_currency },
       accessToken,
       refreshToken
     });
@@ -93,8 +102,13 @@ export const refresh = async (req, res, next) => {
     }
 
     const user = await query(
-      'SELECT id, email, name, role FROM users WHERE id = (SELECT user_id FROM refresh_tokens WHERE token = $1 AND expires_at > NOW())',
-      [refreshToken]
+      `SELECT u.id, u.email, u.name, u.role, c.id AS company_id, c.company_code
+       FROM users u
+       JOIN user_companies uc ON uc.user_id = u.id
+       JOIN companies c ON c.id = uc.company_id
+       WHERE u.id = (SELECT user_id FROM refresh_tokens WHERE token = $1 AND expires_at > NOW())
+         AND c.company_code = $2 AND c.active = TRUE`,
+      [refreshToken, req.body.companyCode]
     );
 
     if (user.rows.length === 0) {
@@ -102,7 +116,8 @@ export const refresh = async (req, res, next) => {
     }
 
     const userData = user.rows[0];
-    const { accessToken } = generateTokenPair(userData.id, userData.email, userData.role);
+    const { accessToken } = generateTokenPair(userData.id, userData.email, userData.role,
+      { id: userData.company_id, company_code: userData.company_code });
 
     res.json({ accessToken });
   } catch (error) {

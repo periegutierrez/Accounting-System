@@ -1,12 +1,19 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '../../environments/environment';
+import { environment } from '../../../../environments/environment';
 
 export interface JournalEntry {
   id?: number;
   journalDate: string;
-  description: string;
+  postingDate?: string;
+  journalReference?: string;
+  journalHeader: string;
+  journalType: string;
+  documentLink?: string;
+  journalCurrency: string;
+  forexRateId?: number;
+  bookCode: 'ACT' | 'IFRS' | 'TAX' | 'OTHERS';
   entries: JournalLineItem[];
   status?: string;
   createdAt?: string;
@@ -14,8 +21,22 @@ export interface JournalEntry {
 
 export interface JournalLineItem {
   accountId: number;
-  debit?: number;
-  credit?: number;
+  postCode: 'DEBIT' | 'CREDIT';
+  localAmount: number;
+  reportAmount: number;
+  sourceReference?: string;
+  lineNumber: number;
+  startDate?: string;
+  endDate?: string;
+  budgetCode?: string;
+  profitCenter?: string;
+  costCenter?: string;
+  investmentCenter?: string;
+  revenueCenter?: string;
+  segment?: string;
+  campaign?: string;
+  expenseCategorization?: string;
+  productGroup?: string;
   description?: string;
 }
 

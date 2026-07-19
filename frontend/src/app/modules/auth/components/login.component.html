@@ -6,6 +6,11 @@
 
       <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
         <div class="mb-3">
+          <label for="companyCode" class="form-label">Company Code</label>
+          <input id="companyCode" class="form-control" formControlName="companyCode" autocomplete="organization" placeholder="e.g. DEMO" />
+          <div class="invalid-feedback d-block" *ngIf="companyCode?.invalid && companyCode?.touched">Company Code is required</div>
+        </div>
+        <div class="mb-3">
           <label for="email" class="form-label">Email</label>
           <input
             type="email"

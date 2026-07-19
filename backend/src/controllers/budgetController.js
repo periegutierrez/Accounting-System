@@ -13,10 +13,10 @@ export const createBudget = async (req, res, next) => {
 
     // Create budget header
     const budgetResult = await query(
-      `INSERT INTO budgets (budget_period, budget_year, created_by) 
-       VALUES ($1, $2, $3) 
+      `INSERT INTO budgets (budget_period, budget_year, created_by, company_id)
+       VALUES ($1, $2, $3, $4)
        RETURNING id, budget_period, budget_year, created_at`,
-      [budgetPeriod, budgetYear, userId]
+      [budgetPeriod, budgetYear, userId, req.user.companyId]
     );
 
     const budget = budgetResult.rows[0];
@@ -52,9 +52,9 @@ export const getBudgets = async (req, res, next) => {
 
     let query_text = `
       SELECT id, budget_period, budget_year, created_by, created_at 
-      FROM budgets WHERE 1=1
+      FROM budgets WHERE company_id = $1
     `;
-    const params = [];
+    const params = [req.user.companyId];
 
     if (budgetYear) {
       query_text += ` AND budget_year = $${params.length + 1}`;
@@ -81,8 +81,8 @@ export const getBudgetById = async (req, res, next) => {
     const { id } = req.params;
 
     const budgetResult = await query(
-      'SELECT id, budget_period, budget_year, created_by, created_at FROM budgets WHERE id = $1',
-      [id]
+      'SELECT id, budget_period, budget_year, created_by, created_at FROM budgets WHERE id = $1 AND company_id = $2',
+      [id, req.user.companyId]
     );
 
     if (budgetResult.rows.length === 0) {
@@ -114,8 +114,8 @@ export const getBudgetVariance = async (req, res, next) => {
 
     // Get budget
     const budgetResult = await query(
-      'SELECT id, budget_period, budget_year FROM budgets WHERE id = $1',
-      [id]
+      'SELECT id, budget_period, budget_year FROM budgets WHERE id = $1 AND company_id = $2',
+      [id, req.user.companyId]
     );
 
     if (budgetResult.rows.length === 0) {

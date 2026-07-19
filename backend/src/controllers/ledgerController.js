@@ -1,135 +1,69 @@
 import { query } from '../config/database.js';
 
+const requiredLedgerFilters = (req, res) => {
+  const { year, period, bookCode, accountCode } = req.query;
+  if (!year || !period || !bookCode || !accountCode) {
+    res.status(422).json({ error: 'Year, period, book code, and GL account code are required' });
+    return null;
+  }
+  return { year: Number(year), period: Number(period), bookCode, accountCode };
+};
+
 export const getLedger = async (req, res, next) => {
   try {
-    const { accountId } = req.params;
-    const { startDate, endDate, page = 1, limit = 20 } = req.query;
-
-    let query_text = `
-      SELECT pl.id, pl.journal_id, pl.account_id, pl.debit, pl.credit, 
-             je.journal_date, je.description, a.account_number, a.account_name
-      FROM postings pl
-      JOIN journal_entries je ON pl.journal_id = je.id
-      JOIN accounts a ON pl.account_id = a.id
-      WHERE pl.account_id = $1 AND je.status = 'posted'
-    `;
-    const params = [accountId];
-
-    if (startDate) {
-      query_text += ` AND je.journal_date >= $${params.length + 1}`;
-      params.push(startDate);
-    }
-
-    if (endDate) {
-      query_text += ` AND je.journal_date <= $${params.length + 1}`;
-      params.push(endDate);
-    }
-
-    query_text += ` ORDER BY je.journal_date ASC, pl.id ASC 
-                   LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
-    params.push(limit, (page - 1) * limit);
-
-    const result = await query(query_text, params);
-
-    // Calculate running balance
-    let balance = 0;
-    const ledgerWithBalance = result.rows.map(row => {
-      const debit = parseFloat(row.debit) || 0;
-      const credit = parseFloat(row.credit) || 0;
-      balance += (debit - credit);
-      return { ...row, balance };
-    });
-
-    res.json({
-      data: ledgerWithBalance,
-      pagination: { page: parseInt(page), limit: parseInt(limit) }
-    });
-  } catch (error) {
-    next(error);
-  }
+    const filters = requiredLedgerFilters(req, res);
+    if (!filters) return;
+    const { year, period, bookCode, accountCode } = filters;
+    const { page = 1, limit = 20 } = req.query;
+    const result = await query(
+      `SELECT pl.id, pl.journal_id, pl.debit, pl.credit, je.journal_date,
+              je.description, je.book_code, a.account_number, a.account_name,
+              SUM(COALESCE(pl.debit, 0) - COALESCE(pl.credit, 0))
+                OVER (ORDER BY je.journal_date, pl.id) AS balance
+       FROM postings pl
+       JOIN journal_entries je ON je.id = pl.journal_id
+       JOIN accounts a ON a.id = pl.account_id
+       WHERE pl.company_id = $1 AND je.company_id = $1
+         AND a.company_id = $1 AND je.status IN ('approved', 'posted')
+         AND EXTRACT(YEAR FROM je.journal_date) = $2
+         AND EXTRACT(MONTH FROM je.journal_date) = $3
+         AND je.book_code = $4 AND a.account_number = $5
+       ORDER BY je.journal_date, pl.id LIMIT $6 OFFSET $7`,
+      [req.user.companyId, year, period, bookCode, accountCode, limit, (page - 1) * limit]
+    );
+    res.json({ data: result.rows, filters, pagination: { page: Number(page), limit: Number(limit) } });
+  } catch (error) { next(error); }
 };
 
 export const getTrialBalance = async (req, res, next) => {
   try {
-    const { asOfDate } = req.query;
-
-    const dateFilter = asOfDate ? ` AND je.journal_date <= $1` : '';
-    const params = asOfDate ? [asOfDate] : [];
-
+    const { asOfDate, bookCode = 'ACT' } = req.query;
     const result = await query(
       `SELECT a.id, a.account_number, a.account_name, a.account_type,
-              COALESCE(SUM(CASE WHEN pl.debit IS NOT NULL THEN pl.debit ELSE 0 END), 0) as total_debit,
-              COALESCE(SUM(CASE WHEN pl.credit IS NOT NULL THEN pl.credit ELSE 0 END), 0) as total_credit
+              COALESCE(SUM(CASE WHEN je.id IS NOT NULL THEN pl.debit ELSE 0 END), 0) total_debit,
+              COALESCE(SUM(CASE WHEN je.id IS NOT NULL THEN pl.credit ELSE 0 END), 0) total_credit
        FROM accounts a
-       LEFT JOIN postings pl ON a.id = pl.account_id
-       LEFT JOIN journal_entries je ON pl.journal_id = je.id AND je.status = 'posted'
-       ${dateFilter}
-       GROUP BY a.id, a.account_number, a.account_name, a.account_type
-       ORDER BY a.account_number ASC`,
-      params
+       LEFT JOIN postings pl ON pl.account_id = a.id AND pl.company_id = $1 AND pl.book_code = $2
+       LEFT JOIN journal_entries je ON je.id = pl.journal_id AND je.company_id = $1
+         AND je.status IN ('approved', 'posted') AND ($3::date IS NULL OR je.journal_date <= $3)
+       WHERE a.company_id = $1
+       GROUP BY a.id ORDER BY a.account_number`,
+      [req.user.companyId, bookCode, asOfDate || null]
     );
-
-    let totalDebits = 0;
-    let totalCredits = 0;
-
-    const accountBalances = result.rows.map(row => {
-      const debit = parseFloat(row.total_debit) || 0;
-      const credit = parseFloat(row.total_credit) || 0;
-      totalDebits += debit;
-      totalCredits += credit;
-
-      return {
-        accountNumber: row.account_number,
-        accountName: row.account_name,
-        accountType: row.account_type,
-        debit,
-        credit,
-        balance: debit - credit
-      };
-    });
-
-    const isBalanced = Math.abs(totalDebits - totalCredits) < 0.01;
-
-    res.json({
-      asOfDate: asOfDate || new Date().toISOString().split('T')[0],
-      accounts: accountBalances,
-      totals: {
-        totalDebits,
-        totalCredits,
-        difference: totalDebits - totalCredits,
-        isBalanced
-      }
-    });
-  } catch (error) {
-    next(error);
-  }
+    const accounts = result.rows.map(r => ({ ...r, debit: Number(r.total_debit), credit: Number(r.total_credit), balance: Number(r.total_debit) - Number(r.total_credit) }));
+    const totalDebits = accounts.reduce((n, a) => n + a.debit, 0);
+    const totalCredits = accounts.reduce((n, a) => n + a.credit, 0);
+    res.json({ asOfDate: asOfDate || new Date().toISOString().slice(0, 10), bookCode, accounts, totals: { totalDebits, totalCredits, difference: totalDebits - totalCredits, isBalanced: Math.abs(totalDebits - totalCredits) < .01 } });
+  } catch (error) { next(error); }
 };
 
 export const getAccountLedgerSummary = async (req, res, next) => {
   try {
     const result = await query(
       `SELECT a.id, a.account_number, a.account_name, a.account_type,
-              COALESCE(SUM(CASE WHEN pl.debit IS NOT NULL THEN pl.debit ELSE 0 END), 0) as total_debit,
-              COALESCE(SUM(CASE WHEN pl.credit IS NOT NULL THEN pl.credit ELSE 0 END), 0) as total_credit
-       FROM accounts a
-       LEFT JOIN postings pl ON a.id = pl.account_id
-       LEFT JOIN journal_entries je ON pl.journal_id = je.id AND je.status = 'posted'
-       GROUP BY a.id, a.account_number, a.account_name, a.account_type
-       ORDER BY a.account_number ASC`
-    );
-
-    const summary = result.rows.map(row => ({
-      id: row.id,
-      accountNumber: row.account_number,
-      accountName: row.account_name,
-      accountType: row.account_type,
-      debit: parseFloat(row.total_debit) || 0,
-      credit: parseFloat(row.total_credit) || 0,
-      balance: (parseFloat(row.total_debit) || 0) - (parseFloat(row.total_credit) || 0)
-    }));
-
-    res.json({ data: summary });
-  } catch (error) {
-    next(error);
-  }
+              COALESCE(SUM(pl.debit), 0) total_debit, COALESCE(SUM(pl.credit), 0) total_credit
+       FROM accounts a LEFT JOIN postings pl ON pl.account_id = a.id AND pl.company_id = $1
+       WHERE a.company_id = $1 GROUP BY a.id ORDER BY a.account_number`, [req.user.companyId]);
+    res.json({ data: result.rows.map(r => ({ id: r.id, accountNumber: r.account_number, accountName: r.account_name, accountType: r.account_type, debit: Number(r.total_debit), credit: Number(r.total_credit), balance: Number(r.total_debit) - Number(r.total_credit) })) });
+  } catch (error) { next(error); }
 };
