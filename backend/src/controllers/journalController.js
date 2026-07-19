@@ -8,15 +8,16 @@ export const createJournal = async (req, res, next) => {
       return res.status(422).json({ errors: errors.array() });
     }
 
-    const { journalDate, description, entries } = req.body;
+    const { journalDate, description, entries, bookCode } = req.body;
     const userId = req.user.userId;
+    const companyId = req.user.companyId;
 
     // Create journal entry
     const result = await query(
-      `INSERT INTO journal_entries (journal_date, description, created_by, status) 
-       VALUES ($1, $2, $3, 'draft') 
-       RETURNING id, journal_date, description, status, created_at`,
-      [journalDate, description, userId]
+      `INSERT INTO journal_entries (journal_date, description, created_by, status, company_id, book_code) 
+       VALUES ($1, $2, $3, 'draft', $4, $5) 
+       RETURNING id, journal_date, description, status, company_id, book_code, created_at`,
+      [journalDate, description, userId, companyId, bookCode || 'ACT']
     );
 
     const journal = result.rows[0];
@@ -49,9 +50,12 @@ export const createJournal = async (req, res, next) => {
 export const getJournals = async (req, res, next) => {
   try {
     const { status, page = 1, limit = 10 } = req.query;
+    const companyId = req.user.companyId;
 
-    let query_text = 'SELECT id, journal_date, description, status, created_at FROM journal_entries WHERE 1=1';
-    const params = [];
+    let query_text = `SELECT id, journal_date, description, status, book_code, created_at 
+                      FROM journal_entries 
+                      WHERE company_id = $1`;
+    const params = [companyId];
 
     if (status) {
       query_text += ` AND status = $${params.length + 1}`;
@@ -75,10 +79,11 @@ export const getJournals = async (req, res, next) => {
 export const getJournalById = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const companyId = req.user.companyId;
 
     const journalResult = await query(
-      'SELECT id, journal_date, description, status, created_at FROM journal_entries WHERE id = $1',
-      [id]
+      'SELECT id, journal_date, description, status, book_code, created_at FROM journal_entries WHERE id = $1 AND company_id = $2',
+      [id, companyId]
     );
 
     if (journalResult.rows.length === 0) {

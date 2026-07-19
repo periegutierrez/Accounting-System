@@ -51,7 +51,7 @@ export const login = async (req, res, next) => {
       return res.status(422).json({ errors: errors.array() });
     }
 
-    const { email, password } = req.body;
+    const { email, password, companyCode } = req.body;
 
     // Find user
     const result = await query(
@@ -60,7 +60,7 @@ export const login = async (req, res, next) => {
     );
 
     if (result.rows.length === 0) {
-      return res.status(401).json({ error: 'Invalid email or password' });
+      return res.status(401).json({ error: 'Invalid credentials or no access to company' });
     }
 
     const user = result.rows[0];
@@ -68,14 +68,43 @@ export const login = async (req, res, next) => {
     // Verify password
     const passwordMatch = await comparePassword(password, user.password_hash);
     if (!passwordMatch) {
-      return res.status(401).json({ error: 'Invalid email or password' });
+      return res.status(401).json({ error: 'Invalid credentials or no access to company' });
     }
 
-    const { accessToken, refreshToken } = generateTokenPair(user.id, user.email, user.role);
+    // Verify user has access to the company
+    const companyResult = await query(
+      `SELECT c.id, c.company_code, c.company_name, uca.role
+       FROM companies c
+       JOIN user_company_access uca ON c.id = uca.company_id
+       WHERE c.company_code = $1 AND uca.user_id = $2 AND uca.active = TRUE`,
+      [companyCode, user.id]
+    );
+
+    if (companyResult.rows.length === 0) {
+      return res.status(401).json({ error: 'Invalid credentials or no access to company' });
+    }
+
+    const company = companyResult.rows[0];
+
+    const { accessToken, refreshToken } = generateTokenPair(
+      user.id,
+      user.email,
+      user.role,
+      company.id,
+      company.company_code
+    );
 
     res.json({
       message: 'Login successful',
-      user: { id: user.id, email: user.email, name: user.name, role: user.role },
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        companyId: company.id,
+        companyCode: company.company_code,
+        companyName: company.company_name
+      },
       accessToken,
       refreshToken
     });

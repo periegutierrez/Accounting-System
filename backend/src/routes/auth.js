@@ -14,6 +14,7 @@ router.post('/register',
 router.post('/login',
   body('email').isEmail().normalizeEmail(),
   body('password').notEmpty(),
+  body('companyCode').notEmpty().withMessage('Company code is required'),
   login
 );
 

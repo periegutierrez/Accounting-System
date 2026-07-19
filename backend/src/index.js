@@ -6,6 +6,7 @@ import { authMiddleware, errorHandler } from './middleware/auth.js';
 
 // Import routes
 import authRoutes from './routes/auth.js';
+import companiesRoutes from './routes/companies.js';
 import journalRoutes from './routes/journals.js';
 import ledgerRoutes from './routes/ledger.js';
 import budgetRoutes from './routes/budgets.js';
@@ -29,6 +30,7 @@ app.get('/health', (req, res) => {
 
 // Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/companies', companiesRoutes);
 app.use('/api/journals', journalRoutes);
 app.use('/api/ledger', ledgerRoutes);
 app.use('/api/budgets', budgetRoutes);

@@ -26,11 +26,13 @@ export class LoginComponent implements OnInit {
 
   ngOnInit(): void {
     this.loginForm = this.formBuilder.group({
+      companyCode: ['', Validators.required],
       email: ['', [Validators.required, Validators.email]],
       password: ['', Validators.required]
     });
   }
 
+  get companyCode() { return this.loginForm.get('companyCode'); }
   get email() { return this.loginForm.get('email'); }
   get password() { return this.loginForm.get('password'); }
 
@@ -48,7 +50,7 @@ export class LoginComponent implements OnInit {
         this.router.navigate([returnUrl]);
       },
       error: (error) => {
-        this.error = error.error?.error || 'Login failed';
+        this.error = error.error?.error || 'Login failed. Check company code and credentials.';
         this.loading = false;
       }
     });

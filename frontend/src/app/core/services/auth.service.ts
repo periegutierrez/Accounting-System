@@ -7,6 +7,7 @@ import { environment } from '../../environments/environment';
 export interface LoginRequest {
   email: string;
   password: string;
+  companyCode: string;
 }
 
 export interface RegisterRequest {
@@ -20,6 +21,9 @@ export interface User {
   email: string;
   name: string;
   role: string;
+  companyId: number;
+  companyCode: string;
+  companyName: string;
 }
 
 export interface AuthResponse {

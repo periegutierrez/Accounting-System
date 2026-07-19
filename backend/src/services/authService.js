@@ -17,8 +17,8 @@ export const generateToken = (payload) => {
   });
 };
 
-export const generateTokenPair = (userId, email, role = 'user') => {
-  const payload = { userId, email, role };
+export const generateTokenPair = (userId, email, role = 'user', companyId = null, companyCode = null) => {
+  const payload = { userId, email, role, companyId, companyCode };
   const accessToken = generateToken(payload);
   
   // Refresh token with longer expiry
