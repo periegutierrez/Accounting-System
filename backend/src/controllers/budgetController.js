@@ -10,13 +10,14 @@ export const createBudget = async (req, res, next) => {
 
     const { budgetPeriod, budgetYear, accounts } = req.body;
     const userId = req.user.userId;
+    const companyId = req.user.companyId;
 
     // Create budget header
     const budgetResult = await query(
-      `INSERT INTO budgets (budget_period, budget_year, created_by) 
-       VALUES ($1, $2, $3) 
+      `INSERT INTO budgets (budget_period, budget_year, created_by, company_id) 
+       VALUES ($1, $2, $3, $4) 
        RETURNING id, budget_period, budget_year, created_at`,
-      [budgetPeriod, budgetYear, userId]
+      [budgetPeriod, budgetYear, userId, companyId]
     );
 
     const budget = budgetResult.rows[0];
@@ -49,12 +50,13 @@ export const createBudget = async (req, res, next) => {
 export const getBudgets = async (req, res, next) => {
   try {
     const { budgetYear, page = 1, limit = 10 } = req.query;
+    const companyId = req.user.companyId;
 
     let query_text = `
       SELECT id, budget_period, budget_year, created_by, created_at 
-      FROM budgets WHERE 1=1
+      FROM budgets WHERE company_id = $1
     `;
-    const params = [];
+    const params = [companyId];
 
     if (budgetYear) {
       query_text += ` AND budget_year = $${params.length + 1}`;
@@ -79,10 +81,11 @@ export const getBudgets = async (req, res, next) => {
 export const getBudgetById = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const companyId = req.user.companyId;
 
     const budgetResult = await query(
-      'SELECT id, budget_period, budget_year, created_by, created_at FROM budgets WHERE id = $1',
-      [id]
+      'SELECT id, budget_period, budget_year, created_by, created_at FROM budgets WHERE id = $1 AND company_id = $2',
+      [id, companyId]
     );
 
     if (budgetResult.rows.length === 0) {
@@ -111,11 +114,12 @@ export const getBudgetVariance = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { startDate, endDate } = req.query;
+    const companyId = req.user.companyId;
 
     // Get budget
     const budgetResult = await query(
-      'SELECT id, budget_period, budget_year FROM budgets WHERE id = $1',
-      [id]
+      'SELECT id, budget_period, budget_year FROM budgets WHERE id = $1 AND company_id = $2',
+      [id, companyId]
     );
 
     if (budgetResult.rows.length === 0) {
@@ -133,15 +137,15 @@ export const getBudgetVariance = async (req, res, next) => {
        FROM budget_accounts ba
        JOIN accounts a ON ba.account_id = a.id
        LEFT JOIN postings pl ON ba.account_id = pl.account_id
-       LEFT JOIN journal_entries je ON pl.journal_id = je.id AND je.status = 'posted'
-       WHERE ba.budget_id = $1
-       ${startDate ? 'AND je.journal_date >= $2' : ''}
-       ${endDate ? (startDate ? 'AND je.journal_date <= $3' : 'AND je.journal_date <= $2') : ''}
+       LEFT JOIN journal_entries je ON pl.journal_id = je.id AND je.status = 'posted' AND je.company_id = $1
+       WHERE ba.budget_id = $2
+       ${startDate ? 'AND je.journal_date >= $' + (3) : ''}
+       ${endDate ? (startDate ? 'AND je.journal_date <= $' + (4) : 'AND je.journal_date <= $' + (3)) : ''}
        GROUP BY ba.account_id, ba.budgeted_amount, a.account_number, a.account_name`,
-      startDate && endDate ? [id, startDate, endDate] : 
-      startDate ? [id, startDate] : 
-      endDate ? [id, endDate] : 
-      [id]
+      startDate && endDate ? [companyId, id, startDate, endDate] : 
+      startDate ? [companyId, id, startDate] : 
+      endDate ? [companyId, id, endDate] : 
+      [companyId, id]
     );
 
     let totalBudgeted = 0;

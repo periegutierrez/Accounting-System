@@ -7,6 +7,7 @@ export interface JournalEntry {
   id?: number;
   journalDate: string;
   description: string;
+  bookCode?: string;
   entries: JournalLineItem[];
   status?: string;
   createdAt?: string;

@@ -4,6 +4,7 @@ export const getLedger = async (req, res, next) => {
   try {
     const { accountId } = req.params;
     const { startDate, endDate, page = 1, limit = 20 } = req.query;
+    const companyId = req.user.companyId;
 
     let query_text = `
       SELECT pl.id, pl.journal_id, pl.account_id, pl.debit, pl.credit, 
@@ -11,9 +12,9 @@ export const getLedger = async (req, res, next) => {
       FROM postings pl
       JOIN journal_entries je ON pl.journal_id = je.id
       JOIN accounts a ON pl.account_id = a.id
-      WHERE pl.account_id = $1 AND je.status = 'posted'
+      WHERE pl.account_id = $1 AND je.status = 'posted' AND je.company_id = $2
     `;
-    const params = [accountId];
+    const params = [accountId, companyId];
 
     if (startDate) {
       query_text += ` AND je.journal_date >= $${params.length + 1}`;
@@ -52,9 +53,15 @@ export const getLedger = async (req, res, next) => {
 export const getTrialBalance = async (req, res, next) => {
   try {
     const { asOfDate } = req.query;
+    const companyId = req.user.companyId;
 
-    const dateFilter = asOfDate ? ` AND je.journal_date <= $1` : '';
-    const params = asOfDate ? [asOfDate] : [];
+    let dateFilter = ` AND je.company_id = $1`;
+    const params = [companyId];
+
+    if (asOfDate) {
+      dateFilter += ` AND je.journal_date <= $${params.length + 1}`;
+      params.push(asOfDate);
+    }
 
     const result = await query(
       `SELECT a.id, a.account_number, a.account_name, a.account_type,
@@ -63,7 +70,7 @@ export const getTrialBalance = async (req, res, next) => {
        FROM accounts a
        LEFT JOIN postings pl ON a.id = pl.account_id
        LEFT JOIN journal_entries je ON pl.journal_id = je.id AND je.status = 'posted'
-       ${dateFilter}
+       WHERE 1=1 ${dateFilter}
        GROUP BY a.id, a.account_number, a.account_name, a.account_type
        ORDER BY a.account_number ASC`,
       params
@@ -107,6 +114,7 @@ export const getTrialBalance = async (req, res, next) => {
 
 export const getAccountLedgerSummary = async (req, res, next) => {
   try {
+    const companyId = req.user.companyId;
     const result = await query(
       `SELECT a.id, a.account_number, a.account_name, a.account_type,
               COALESCE(SUM(CASE WHEN pl.debit IS NOT NULL THEN pl.debit ELSE 0 END), 0) as total_debit,
@@ -114,8 +122,10 @@ export const getAccountLedgerSummary = async (req, res, next) => {
        FROM accounts a
        LEFT JOIN postings pl ON a.id = pl.account_id
        LEFT JOIN journal_entries je ON pl.journal_id = je.id AND je.status = 'posted'
+       WHERE je.company_id = $1
        GROUP BY a.id, a.account_number, a.account_name, a.account_type
-       ORDER BY a.account_number ASC`
+       ORDER BY a.account_number ASC`,
+      [companyId]
     );
 
     const summary = result.rows.map(row => ({

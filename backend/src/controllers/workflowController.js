@@ -3,15 +3,16 @@ import { query } from '../config/database.js';
 export const getJournalWorkflows = async (req, res, next) => {
   try {
     const { status, page = 1, limit = 10 } = req.query;
+    const companyId = req.user.companyId;
 
     let query_text = `
       SELECT je.id, je.journal_date, je.description, je.status as approval_status,
              u.email as created_by_email, je.created_at
       FROM journal_entries je
       JOIN users u ON je.created_by = u.id
-      WHERE 1=1
+      WHERE je.company_id = $1
     `;
-    const params = [];
+    const params = [companyId];
 
     if (status) {
       query_text += ` AND je.status = $${params.length + 1}`;
@@ -36,12 +37,13 @@ export const approveJournal = async (req, res, next) => {
   try {
     const { id } = req.params;
     const userId = req.user.userId;
+    const companyId = req.user.companyId;
     const { notes } = req.body;
 
     // Get journal
     const journalResult = await query(
-      'SELECT id, status FROM journal_entries WHERE id = $1',
-      [id]
+      'SELECT id, status FROM journal_entries WHERE id = $1 AND company_id = $2',
+      [id, companyId]
     );
 
     if (journalResult.rows.length === 0) {
@@ -84,12 +86,13 @@ export const rejectJournal = async (req, res, next) => {
   try {
     const { id } = req.params;
     const userId = req.user.userId;
+    const companyId = req.user.companyId;
     const { notes } = req.body;
 
     // Get journal
     const journalResult = await query(
-      'SELECT id, status FROM journal_entries WHERE id = $1',
-      [id]
+      'SELECT id, status FROM journal_entries WHERE id = $1 AND company_id = $2',
+      [id, companyId]
     );
 
     if (journalResult.rows.length === 0) {
@@ -122,11 +125,12 @@ export const rejectJournal = async (req, res, next) => {
 export const submitJournalForApproval = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const companyId = req.user.companyId;
 
     // Get journal
     const journalResult = await query(
-      'SELECT id, status FROM journal_entries WHERE id = $1',
-      [id]
+      'SELECT id, status FROM journal_entries WHERE id = $1 AND company_id = $2',
+      [id, companyId]
     );
 
     if (journalResult.rows.length === 0) {

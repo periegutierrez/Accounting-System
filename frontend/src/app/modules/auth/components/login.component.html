@@ -6,6 +6,21 @@
 
       <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
         <div class="mb-3">
+          <label for="companyCode" class="form-label">Company Code</label>
+          <input
+            type="text"
+            class="form-control"
+            id="companyCode"
+            formControlName="companyCode"
+            placeholder="e.g., DEFAULT"
+            [class.is-invalid]="companyCode?.invalid && (companyCode?.dirty || companyCode?.touched)"
+          />
+          <div class="invalid-feedback d-block" *ngIf="companyCode?.invalid && (companyCode?.dirty || companyCode?.touched)">
+            Company code is required
+          </div>
+        </div>
+
+        <div class="mb-3">
           <label for="email" class="form-label">Email</label>
           <input
             type="email"
